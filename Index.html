@@ -220,7 +220,8 @@ body.soap .m-obs{display:none!important}body:not(.soap) .m-soap{display:none!imp
   <div id="out"></div>
 
   <section class="card noprint">
-    <h2>ប្រវត្តិ (ឧបករណ៍នេះ) <small>រក្សាទុក ២០ ចុងក្រោយ</small></h2>
+    <h2>ប្រវត្តិ <small id="histNote">ក្នុង browser នេះ</small></h2>
+    <div class="row" style="margin-bottom:10px;justify-content:space-between"><span class="note" id="cloudStat">☁ កំពុងភ្ជាប់ Cloud...</span><button type="button" class="nav" id="cloudBtn" hidden>Login ដោយ Google</button></div>
     <div class="hist" id="hist"><p class="note">មិនទាន់មាន</p></div>
   </section>
   <p class="note noprint">AI ជួយសរសេរតែប៉ុណ្ណោះ — គ្រូពេទ្យត្រូវពិនិត្យ និងកែមុនប្រើ។ AI មិនបង្កើតលទ្ធផលពិនិត្យដែលអ្នកមិនបានបញ្ចូលទេ។</p>
@@ -582,10 +583,47 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('paper').hidden)
 
 /* history */
 let curId=null;
-function saveCur(){if(!cur)return;const h=LS.get('obs_hist',[]);const i=h.findIndex(x=>x.id===curId);const rec={id:curId,t:Date.now(),o:cur.o,d:cur.d};if(i>=0)h[i]=rec;else h.unshift(rec);LS.set('obs_hist',h.slice(0,20));showHist()}
-function showHist(){const h=LS.get('obs_hist',[]);$('hist').innerHTML=h.length?h.map(x=>`<button type="button" data-id="${esc(x.id)}">${x.d.mode==='soap'?'SOAP · ':''}${esc(x.d.patient.name||'—')} · ${esc(x.d.patient.date)} · ${esc((x.d.cc||'').slice(0,40))}</button>`).join(''):'<p class="note">មិនទាន់មាន</p>'}
-$('hist').onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=LS.get('obs_hist',[]).find(r=>r.id===b.dataset.id);if(x){curId=x.id;render(x.o,x.d);openPaper()}};
+function saveCur(){if(!cur)return;const h=LS.get('obs_hist',[]);const i=h.findIndex(x=>x.id===curId);const rec={id:curId,t:Date.now(),o:cur.o,d:cur.d};if(i>=0)h[i]=rec;else h.unshift(rec);LS.set('obs_hist',h.slice(0,60));if(window.__cloudHist){const c=window.__cloudHist,j=c.findIndex(x=>String(x.id)===String(curId));if(j>=0)c.splice(j,1);c.unshift(rec)}showHist();pushCloud(rec)}
+function showHist(){const h=window.__cloudHist||LS.get('obs_hist',[]);$('hist').innerHTML=h.length?h.map(x=>`<button type="button" data-id="${esc(x.id)}">${x.d.mode==='soap'?'SOAP · ':''}${esc(x.d.patient.name||'—')} · ${esc(x.d.patient.date)} · ${esc((x.d.cc||'').slice(0,40))}</button>`).join(''):'<p class="note">មិនទាន់មាន</p>'}
+$('hist').onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=(window.__cloudHist||LS.get('obs_hist',[])).find(r=>String(r.id)===b.dataset.id);if(x){curId=x.id;render(x.o,x.d);openPaper()}};
 showHist();
+
+
+/* ===== Firebase cloud sync (GitHub Pages) ===== */
+const FBC={apiKey:"AIzaSyBZfvArwJSZ4lzUO0wwiXIC_xZJN8RXtes",authDomain:"ai-consultation-5af46.firebaseapp.com",projectId:"ai-consultation-5af46",storageBucket:"ai-consultation-5af46.firebasestorage.app",messagingSenderId:"253571651466",appId:"1:253571651466:web:08a7d11ce6bce9e9a39a73"};
+let fdb=null,fUser=null;const pending={};
+const FBV='https://www.gstatic.com/firebasejs/10.12.2/';
+function loadS(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('load'));document.head.appendChild(s)})}
+function cloudUI(t){$('cloudStat').textContent=t||(fUser?'☁ '+(fUser.email||fUser.displayName||'')+' — រក្សាទុកក្នុង Cloud':'☁ មិនទាន់ Login — រក្សាទុកតែក្នុង browser នេះ');
+ $('cloudBtn').hidden=!fdb;$('cloudBtn').textContent=fUser?'Logout':'Login ដោយ Google';$('cloudBtn').className=fUser?'':'nav';
+ $('histNote').textContent=fUser?'Cloud · iPhone + iPad':'ក្នុង browser នេះ'}
+const recsCol=()=>fdb.collection('users').doc(fUser.uid).collection('obs');
+const clean=r=>JSON.parse(JSON.stringify(r));
+function pushCloud(rec){if(!fdb||!fUser||!rec||!rec.id)return;clearTimeout(pending[rec.id]);
+ pending[rec.id]=setTimeout(()=>{recsCol().doc(String(rec.id)).set(clean(rec)).catch(e=>cloudUI('☁ រក្សាទុក Cloud មិនបាន: '+e.message))},1200)}
+async function pullCloud(){
+ try{cloudUI('☁ កំពុងទាញប្រវត្តិ...');
+  const snap=await recsCol().orderBy('t','desc').limit(100).get();
+  const cloud=snap.docs.map(d=>d.data()),map=new Map(cloud.map(r=>[String(r.id),r]));
+  for(const r of LS.get('obs_hist',[])){const c=map.get(String(r.id));if(!c||(r.t||0)>(c.t||0)){map.set(String(r.id),r);recsCol().doc(String(r.id)).set(clean(r)).catch(()=>{})}}
+  const all=[...map.values()].sort((a,b)=>(b.t||0)-(a.t||0));
+  LS.set('obs_hist',all.slice(0,60));window.__cloudHist=all;showHist();cloudUI();
+ }catch(e){cloudUI('☁ ទាញប្រវត្តិមិនបាន: '+e.message)}
+}
+$('cloudBtn').onclick=async()=>{const A=firebase.auth();
+ if(fUser){await A.signOut();window.__cloudHist=null;return}
+ const pr=new firebase.auth.GoogleAuthProvider();pr.setCustomParameters({prompt:'select_account'});
+ try{await A.signInWithPopup(pr)}catch(e){
+  if(/popup|operation-not-supported|web-storage/.test(e.code||''))A.signInWithRedirect(pr);
+  else cloudUI('☁ Login មិនបាន: '+(e.code==='auth/unauthorized-domain'?'សូមបន្ថែម '+location.hostname+' ក្នុង Firebase → Authentication → Authorized domains':e.message))}};
+(async()=>{
+ try{await loadS(FBV+'firebase-app-compat.js');await loadS(FBV+'firebase-auth-compat.js');await loadS(FBV+'firebase-firestore-compat.js')}
+ catch(e){cloudUI('☁ Cloud ប្រើបានតែលើ GitHub Pages — នៅទីនេះរក្សាទុកក្នុង browser');return}
+ try{firebase.initializeApp(FBC);fdb=firebase.firestore();
+  firebase.auth().getRedirectResult().catch(e=>cloudUI('☁ Login មិនបាន: '+e.message));
+  firebase.auth().onAuthStateChanged(u=>{fUser=u;cloudUI();if(u)pullCloud()});
+ }catch(e){cloudUI('☁ Cloud error: '+e.message)}
+})();
 
 /* actions */
 function msg(t,err){let m=$('msgL');if(!m){m=document.createElement('p');m.id='msgL';m.className='msg';$('out').before(m)}m.textContent=t;m.className='msg'+(err?' err':'')}
