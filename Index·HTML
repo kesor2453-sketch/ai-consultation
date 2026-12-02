@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Observation Médicale</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical, calm, exact — a ward tool used between patients
+   IDEA: the hospital "Observation Médicale" sheet, ruled and stamped
+   PICTURE: the working form itself, then the written observation as a printed sheet
+   COLOUR and TYPE: chart-ink navy, paper white, one record-red accent; Kantumruy Pro (Khmer + Latin)
+   LAYOUT: one calm column; inputs on top, generated sheet below, sticky action bar */
+:root{color-scheme:light dark;--bg:light-dark(#eef2f6,#0b1724);--paper:light-dark(#ffffff,#112233);--ink:light-dark(#0f2742,#e4ecf5);--mut:light-dark(#5a6b80,#93a6bd);--line:light-dark(#d5dee8,#24384f);--navy:light-dark(#12355b,#7fb3e8);--red:light-dark(#c8102e,#ff6b7f);--soft:light-dark(#f5f8fb,#0e1d2d);--ok:light-dark(#0b7a53,#4fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Kantumruy Pro",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--navy);color:light-dark(#fff,#0b1724);padding:18px max(5vw,16px) 16px}
+header h1{margin:0;font-size:clamp(24px,4vw,34px);line-height:1.15;font-weight:700}
+header p{margin:4px 0 0;opacity:.85;font-size:14px}
+.wrap{max-width:900px;margin:0 auto;padding:18px max(3vw,12px) 120px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+.card h2{margin:0 0 12px;font-size:18px;color:var(--navy);display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.card h2 small{font-weight:400;color:var(--mut);font-size:13px}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+label{display:block;font-size:13px;color:var(--mut);margin-bottom:3px}
+input,select,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:9px;padding:9px 11px;min-height:44px}
+textarea{resize:vertical;min-height:90px;line-height:1.5}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--navy);outline-offset:1px}
+button{font:inherit;font-size:15px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);padding:0 14px;cursor:pointer}
+button.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+button.nav{background:var(--navy);border-color:var(--navy);color:light-dark(#fff,#0b1724);font-weight:600}
+button:disabled{opacity:.55;cursor:wait}
+.sys{border-top:1px solid var(--line);padding:10px 0}
+.sys:first-of-type{border-top:0}
+.sysh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.sysh b{font-weight:600;font-size:15px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:36px;font-size:13px;padding:0 10px;background:var(--soft)}
+.seg button.on[data-v=N]{background:var(--ok);color:#fff}
+.seg button.on[data-v=A]{background:var(--red);color:#fff}
+.seg button.on[data-v=X]{background:var(--mut);color:#fff}
+.sys textarea{margin-top:8px;min-height:60px;display:none}
+.sys.A textarea,.sys.N textarea{display:block}
+.sys.N textarea{border-color:color-mix(in srgb,var(--ok) 45%,var(--line));background:color-mix(in srgb,var(--ok) 6%,var(--soft))}
+.chips[hidden]{display:none!important}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chips button{min-height:32px;font-size:13px;border-radius:20px;padding:0 10px;background:var(--soft)}
+.gcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;align-items:end}
+.gcsT{font-size:30px;font-weight:700;color:var(--navy);white-space:nowrap}
+.bar{position:fixed;inset:auto 0 0 0;background:color-mix(in srgb,var(--paper) 92%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:10px max(3vw,12px) calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center;flex-wrap:wrap;z-index:5}
+.bar button.pri{flex:1 1 260px;max-width:420px;font-size:16px}
+.sheet{background:var(--paper);border:1px solid var(--line);border-top:5px solid var(--red);border-radius:6px;padding:22px clamp(14px,3vw,30px)}
+.sheet .ttl{text-align:center;font-size:22px;font-weight:700;color:var(--navy);letter-spacing:.02em;margin:0 0 4px}
+.sheet .pt{text-align:center;color:var(--mut);font-size:14px;margin-bottom:14px}
+.sec{margin-top:14px}
+.sec h3{margin:0 0 4px;font-size:15px;color:var(--red);font-weight:600}
+.sec textarea{background:transparent;border:1px dashed transparent;padding:4px 6px;min-height:0;overflow:hidden}
+.sec textarea:hover{border-color:var(--line)}
+.sub{padding-left:12px;border-left:2px solid var(--line);margin-top:8px}
+.sub h4{margin:6px 0 0;font-size:14px;color:var(--navy);font-weight:600}
+.msg{font-size:14px;color:var(--mut);margin:8px 0 0}
+.msg.err{color:var(--red)}
+.hist{display:flex;flex-direction:column;gap:6px}
+.hist button{text-align:left;font-size:14px;min-height:40px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink);max-width:520px;width:92vw;padding:20px}
+dialog::backdrop{background:#0008}
+.note{font-size:13px;color:var(--mut)}
+#paper{position:fixed;inset:0;z-index:20;background:light-dark(#5b6878,#05101b);overflow:auto;padding:12px 8px calc(80px + env(safe-area-inset-bottom))}
+#paper[hidden]{display:none}
+.ptool{position:sticky;top:0;z-index:2;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:12px}
+.ptool button{background:#fff;color:#12355b;border-color:#fff}
+.a4{width:min(210mm,100%);min-height:min(297mm,calc((100vw - 16px)*1.414));margin:0 auto;background:#fff;color:#111;box-shadow:0 6px 30px #0006;padding:clamp(16px,4vw,14mm) clamp(14px,4vw,15mm);font-size:clamp(12px,1.9vw,10.5pt);line-height:1.45;color-scheme:light}
+.a4 .hd{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;border-bottom:2px solid #12355b;padding-bottom:6px}
+.a4 .hd b{color:#12355b;font-size:1.05em}
+.a4 .hd span{color:#555;font-size:.9em;white-space:nowrap}
+.a4 h1{text-align:center;color:#c8102e;font-size:1.45em;letter-spacing:.06em;margin:10px 0 8px}
+.a4 .pbox{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #9aa9b8;border-radius:4px;margin-bottom:8px}
+.a4 .pbox div{padding:4px 8px;border-right:1px solid #d5dee8;border-bottom:1px solid #d5dee8}
+.a4 .pbox i{font-style:normal;color:#667;font-size:.85em;display:block}
+.a4 h2{font-size:1em;color:#12355b;border-bottom:1px solid #c9d4df;margin:9px 0 3px;padding-bottom:1px;text-transform:uppercase;letter-spacing:.03em}
+.a4 p{margin:0;white-space:pre-wrap}
+.a4 table{width:100%;border-collapse:collapse}
+.a4 td{vertical-align:top;padding:2px 0;border-bottom:1px dotted #d5dee8}
+.a4 td:first-child{width:30%;padding-right:8px;font-weight:600;color:#333}
+.a4 td:last-child{white-space:pre-wrap}
+.a4 .vit{display:flex;flex-wrap:wrap;gap:4px 16px}
+.a4 .vit span{white-space:nowrap}
+.a4 ol{margin:0;padding-left:1.3em}
+.a4 .code{font-weight:700;color:#12355b;white-space:nowrap}
+.a4 .sig{display:flex;justify-content:flex-end;margin-top:22px}
+.a4 .sig div{text-align:center;min-width:200px}
+.a4 .sig div p{margin-top:42px;border-top:1px solid #999;padding-top:2px;color:#555;font-size:.9em}
+@media(max-width:560px){.a4 .pbox{grid-template-columns:repeat(2,minmax(0,1fr))}.a4 td:first-child{width:36%}}
+@page{size:A4;margin:10mm}
+@media print{header,.bar,.card,.noprint{display:none!important}body{background:#fff;color:#000}.sheet{border:0}.sec textarea{border:0}.wrap{padding:0}
+ body.pp .wrap,body.pp .ptool{display:none!important}body.pp #paper{position:static;background:#fff;padding:0;overflow:visible}body.pp .a4{box-shadow:none;width:auto;min-height:0;padding:0;font-size:10pt}}
+.tabs{display:flex;gap:6px;margin-bottom:14px;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:5px}
+.tabs button{flex:1;border:0;font-weight:600;min-height:44px;background:transparent}
+.tabs button.on{background:var(--navy);color:light-dark(#fff,#0b1724)}
+body.soap .m-obs{display:none!important}body:not(.soap) .m-soap{display:none!important}
+.soh{margin:14px 0 6px;font-size:16px;color:var(--red)}
+.tpl button.on{background:var(--navy);color:light-dark(#fff,#0b1724);border-color:var(--navy)}
+.ainote{margin-top:14px;background:light-dark(#fff8e6,#2a2210);border:1px solid light-dark(#f0d48a,#5a4a1a);border-radius:10px;padding:10px 12px}
+.ainote h3{margin:0 0 4px;font-size:14px;color:light-dark(#8a5a00,#f0c060)}
+.ainote p{margin:0;white-space:pre-wrap;font-size:14px}
+@media(max-width:600px){.card{padding:14px}.sysh{align-items:flex-start}}
+</style>
+</head>
+<body>
+<header>
+  <h1>AI Observation Médicale</h1>
+  <p>វាយកំណត់ចំណាំខ្លីៗ — AI សរសេរ Observation ពេញលេញ (Chief complaint · Present illness · Physical examination)</p>
+</header>
+
+<div class="wrap">
+  <div class="tabs noprint" role="tablist"><button type="button" id="mObs">🏥 Observation</button><button type="button" id="mSoap">🩺 Consultation SOAP</button></div>
+  <section class="card">
+    <h2>ព័ត៌មានអ្នកជំងឺ <small>Patient</small></h2>
+    <div class="grid">
+      <div><label for="pName">ឈ្មោះ / Nom</label><input id="pName"></div>
+      <div><label for="pAge">អាយុ / Âge</label><input id="pAge" inputmode="numeric" placeholder="45 ans"></div>
+      <div><label for="pSex">ភេទ / Sexe</label><select id="pSex"><option value="">—</option><option value="M">ប្រុស / M</option><option value="F">ស្រី / F</option></select></div>
+      <div><label for="pDate">កាលបរិច្ឆេទ</label><input id="pDate" type="date"></div>
+      <div><label for="pWard">សេវា / គ្រែ</label><input id="pWard" placeholder="Médecine, lit 5"></div>
+      <div><label for="lang">ភាសាសរសេរ / Langue</label><select id="lang"><option value="fr">Français</option><option value="en">English</option><option value="km">ខ្មែរ</option></select></div>
+    </div>
+  </section>
+
+  <section class="card m-soap">
+    <h2>S — Subjective <small>តាមដាន · បើកថ្នាំបន្ត</small></h2>
+    <label>ប្រភេទជំងឺ / សេវា (ជ្រើសបានច្រើន)</label>
+    <div class="chips tpl" id="tpls"></div>
+    <label for="sMotif" style="margin-top:10px">មូលហេតុមក</label>
+    <input id="sMotif" placeholder="ឧ. មកបើកថ្នាំលើសឈាមបន្ត / Renouvellement traitement">
+    <label for="sNote" style="margin-top:10px">កំណត់ចំណាំ (រោគសញ្ញា ការលេបថ្នាំ ផលរំខាន ប្រវត្តិ...)</label>
+    <textarea id="sNote" rows="3" placeholder="ឧ. HTA 3 ans, lève bien ses médicaments, pas de céphalée..."></textarea>
+    <div class="chips" id="sChips"></div>
+    <label for="rx" style="margin-top:10px">ថ្នាំកំពុងប្រើ / ថ្នាំបន្ត — មួយបន្ទាត់មួយមុខ</label>
+    <textarea id="rx" rows="3" placeholder="Amlodipine 5mg  1cp/j le matin  x 30j&#10;Metformine 850mg  1cp x2/j  x 30j"></textarea>
+    <label class="row" style="color:var(--ink);font-size:15px;margin-top:6px"><input type="checkbox" id="rxSame" checked style="width:22px;min-height:22px"> បន្តថ្នាំដដែល (Renouvellement à l'identique)</label>
+  </section>
+
+  <section class="card m-obs">
+    <h2>ការត្អូញត្អែរ និងប្រវត្តិជំងឺ <small>វាយខ្លីៗ ភាសាណាក៏បាន</small></h2>
+    <label for="cc">Chief complaint (មូលហេតុមកពិនិត្យ)</label>
+    <input id="cc" placeholder="ឧ. ក្តៅខ្លួន ក្អក ៣ថ្ងៃ / fièvre + toux 3j">
+    <label for="hpi" style="margin-top:10px">Present illness — កំណត់ចំណាំ</label>
+    <textarea id="hpi" rows="5" placeholder="ឧ. ក្តៅខ្លួន ៣ថ្ងៃ ញាក់ ក្អកមានស្លេស្មលឿង ឈឺទ្រូងពេលក្អក ញ៉ាំ paracetamol មិនធូរ គ្មានដង្ហើមខ្លី...&#10;ATCD: HTA 5 ans sous amlodipine, tabac 10 PA"></textarea>
+    <label for="atcd" style="margin-top:10px">Antécédents / ATCD / ថ្នាំកំពុងប្រើ (optional)</label>
+    <input id="atcd" placeholder="HTA, DT2, allergie...">
+  </section>
+
+  <section class="card">
+    <h2>សញ្ញាជីវិត <small>Signes vitaux</small></h2>
+    <div class="grid">
+      <div><label for="vTA">TA (mmHg)</label><input id="vTA" placeholder="120/80"></div>
+      <div><label for="vFC">FC (/min)</label><input id="vFC" inputmode="numeric"></div>
+      <div><label for="vFR">FR (/min)</label><input id="vFR" inputmode="numeric"></div>
+      <div><label for="vT">T° (°C)</label><input id="vT" inputmode="decimal"></div>
+      <div><label for="vSp">SpO₂ (%)</label><input id="vSp" inputmode="numeric"></div>
+      <div><label for="vP">Poids (kg)</label><input id="vP" inputmode="decimal"></div>
+      <div><label for="vH">Taille (cm)</label><input id="vH" inputmode="decimal"></div>
+      <div><label for="vG">Glycémie</label><input id="vG" placeholder="1.2 g/L"></div>
+    </div>
+  </section>
+
+  <section class="card m-soap">
+    <h2>O — Objective <small>សញ្ញាជីវិតខាងលើ · PE ខាងក្រោម</small></h2>
+    <label for="oNote">កំណត់ចំណាំពិនិត្យតាមជំងឺ (optional — AI ដាក់ចូលប្រព័ន្ធត្រូវគ្នា)</label>
+    <textarea id="oNote" rows="2" placeholder="ឧ. Examen clinique normal / pas d'œdème"></textarea>
+    <div class="chips" id="oChips"></div>
+    <label for="oLab" style="margin-top:10px">លទ្ធផលមន្ទីរពិសោធន៍ / អេកូ</label>
+    <input id="oLab" placeholder="ឧ. HbA1c 7.2% (10/2026), créatinine 0.9 mg/dL">
+  </section>
+
+  <section class="card">
+    <h2>Physical Examination <small>N = ធម្មតា · A = មិនធម្មតា · X = មិនបានពិនិត្យ</small></h2>
+    <div class="row" style="margin-bottom:6px">
+      <button type="button" id="allN">ទាំងអស់ធម្មតា</button>
+      <button type="button" id="allX">Reset X</button>
+    </div>
+    <div id="systems"></div>
+  </section>
+
+  <section class="card m-obs">
+    <h2>Glasgow Coma Scale <small id="gcsInc"></small></h2>
+    <div class="gcs">
+      <div><label for="gE">Eyes (E)</label><select id="gE"></select></div>
+      <div><label for="gV">Verbal (V)</label><select id="gV"></select></div>
+      <div><label for="gM">Motor (M)</label><select id="gM"></select></div>
+      <div class="gcsT" id="gcsT">15/15</div>
+    </div>
+  </section>
+
+  <section class="card m-soap">
+    <h2>P — Plan</h2>
+    <label for="pNote">ការកែថ្នាំ / ដំបូន្មាន / តេស្តបន្ថែម</label>
+    <textarea id="pNote" rows="2" placeholder="ឧ. Augmenter amlodipine à 10mg; HbA1c dans 3 mois"></textarea>
+    <label for="pRdv" style="margin-top:10px">ណាត់ជួបលើកក្រោយ</label>
+    <input id="pRdv" placeholder="ឧ. 1 mois / 02/01/2027">
+    <label class="row" style="color:var(--ink);font-size:15px;margin-top:8px"><input type="checkbox" id="aiSug" checked style="width:22px;min-height:22px"> ឱ្យ AI ណែនាំបន្ថែម (បង្ហាញលើអេក្រង់ប៉ុណ្ណោះ មិនចេញលើក្រដាស)</label>
+  </section>
+
+  <section class="card">
+    <h2>ជម្រើសបន្ថែម</h2>
+    <label class="row m-obs" style="color:var(--ink);font-size:15px"><input type="checkbox" id="optSum" checked style="width:22px;min-height:22px"> បន្ថែម Résumé syndromique + Hypothèses diagnostiques</label>
+    <label for="extra" style="margin-top:8px">សំណើបន្ថែមទៅ AI (optional)</label>
+    <input id="extra" placeholder="ឧ. សរសេរខ្លីៗ / style hôpital Calmette">
+  </section>
+
+  <section class="card noprint">
+    <h2>តារាង ICD-10 <small id="icdStat">មិនទាន់ផ្ទុក</small></h2>
+    <p class="note" style="margin:0 0 8px">ផ្ទុកឯកសារ ICD10 របស់អ្នក (.xlsx ឬ .csv មានជួរ ICD 10 / EN / KH / FR) ម្តងគត់ — រក្សាទុកក្នុង browser នេះ។ AI នឹងដាក់លេខកូដ ហើយកម្មវិធីផ្ទៀងផ្ទាត់ជាមួយតារាងរបស់អ្នក។</p>
+    <div class="row"><input type="file" id="icdFile" accept=".xlsx,.xls,.csv" style="flex:1 1 220px"><button type="button" id="icdDel">លុបតារាង</button></div>
+  </section>
+
+  <div id="out"></div>
+
+  <section class="card noprint">
+    <h2>ប្រវត្តិ (ឧបករណ៍នេះ) <small>រក្សាទុក ២០ ចុងក្រោយ</small></h2>
+    <div class="hist" id="hist"><p class="note">មិនទាន់មាន</p></div>
+  </section>
+  <p class="note noprint">AI ជួយសរសេរតែប៉ុណ្ណោះ — គ្រូពេទ្យត្រូវពិនិត្យ និងកែមុនប្រើ។ AI មិនបង្កើតលទ្ធផលពិនិត្យដែលអ្នកមិនបានបញ្ចូលទេ។</p>
+</div>
+
+<div class="bar noprint">
+  <button type="button" class="pri" id="gen">✦ AI សរសេរ</button>
+  <button type="button" class="nav" id="paperB">📄 ក្រដាស</button>
+  <button type="button" id="copy">Copy</button>
+  <button type="button" id="prt">Print</button>
+  <button type="button" id="clr">ថ្មី</button>
+  <button type="button" id="set" aria-label="Settings">⚙</button>
+</div>
+
+<div id="paper" hidden>
+  <div class="ptool"><button type="button" id="pClose">← កែ</button><button type="button" id="pCopy">Copy</button><button type="button" id="pPrint">Print / PDF</button></div>
+  <div class="a4" id="a4"></div>
+</div>
+
+<dialog id="dlg">
+  <h2 style="margin-top:0;color:var(--navy)">ការកំណត់ AI</h2>
+  <p class="note" id="aiStat"></p>
+  <label for="key">Anthropic API key (សម្រាប់ GitHub Pages)</label>
+  <input id="key" type="password" placeholder="sk-ant-..." autocomplete="off">
+  <label for="hosp" style="margin-top:8px">ឈ្មោះមន្ទីរពេទ្យ / គ្លីនិក (លើក្បាលក្រដាស)</label>
+  <input id="hosp" placeholder="Clinique ...">
+  <label for="doc" style="margin-top:8px">ឈ្មោះគ្រូពេទ្យ (ហត្ថលេខា)</label>
+  <input id="doc" placeholder="Dr ...">
+  <label for="model" style="margin-top:8px">Model</label>
+  <select id="model"><option value="claude-sonnet-5-5">Claude Sonnet 5.5</option><option value="claude-haiku-5-5">Claude Haiku 5.5 (លឿន)</option><option value="claude-opus-5-5">Claude Opus 5.5</option></select>
+  <p class="note">Key រក្សាទុកតែក្នុង browser របស់អ្នកប៉ុណ្ណោះ។ យក key នៅ console.anthropic.com</p>
+  <div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" id="dlgX">បិទ</button><button type="button" class="nav" id="dlgS">រក្សាទុក</button></div>
+</dialog>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+const SYS=[
+ {k:'general',fr:'Aspect général',en:'General appearance',km:'ស្ថានភាពទូទៅ',chips:['Conscient, orienté','Pâleur','Ictère','Déshydratation','Œdème','Fatigué','Dyspnéique']},
+ {k:'ent',fr:'ORL',en:'ENT',km:'ត្រចៀក ច្រមុះ បំពង់ក',chips:['Pharynx érythémateux','Amygdales hypertrophiées','Tympan bombé','Rhinorrhée','Adénopathie cervicale']},
+ {k:'cardio',fr:'Appareil cardiovasculaire',en:'Cardiovascular system',km:'ប្រព័ន្ធបេះដូង សរសៃឈាម',chips:['Tachycardie','Souffle systolique','Arythmie','Turgescence jugulaire','OMI']},
+ {k:'resp',fr:'Appareil respiratoire',en:'Respiratory system',km:'ប្រព័ន្ធផ្លូវដង្ហើម',chips:['Crépitants base D','Crépitants base G','Sibilants','Ronchi','Matité','Tirage']},
+ {k:'gi',fr:'Appareil digestif',en:'Gastro-intestinal system',km:'ប្រព័ន្ធរំលាយអាហារ',chips:['Sensibilité épigastrique','Défense FID','Murphy +','Hépatomégalie','Splénomégalie','Ascite','Distension']},
+ {k:'cns',fr:'Système nerveux central',en:'Central nervous system',km:'ប្រព័ន្ធប្រសាទកណ្តាល',chips:['Raideur de nuque','Déficit moteur','Babinski +','Convulsions','Confusion']},
+ {k:'skin',fr:'Peau et extrémités',en:'Skin & extremities',km:'ស្បែក និងចុងដៃជើង',chips:['Éruption maculo-papuleuse','Pétéchies','Plaie','Cyanose','Œdème des MI','TRC > 3s']},
+ {k:'uro',fr:'Appareil uro-génital',en:'Urogenital system',km:'ប្រព័ន្ធទឹកនោម និងប្រដាប់បន្តពូជ',chips:['Ébranlement lombaire +','Globe vésical','Brûlures mictionnelles','Pertes vaginales']},
+ {k:'mental',fr:'État mental',en:'Mental status',km:'ស្ថានភាពផ្លូវចិត្ត',chips:['Anxieux','Agité','Désorienté','Humeur triste']},
+ {k:'other',fr:'Autres',en:'Other body parts',km:'ផ្នែកផ្សេងៗ',chips:['Ostéo-articulaire','Seins','Thyroïde','Ganglions']}
+];
+const OUT=[
+ ['cc',{fr:'Motif de consultation',en:'Chief complaint',km:'មូលហេតុមកពិនិត្យ'}],
+ ['hpi',{fr:'Histoire de la maladie',en:'History of present illness',km:'ប្រវត្តិជំងឺបច្ចុប្បន្ន'}],
+ ['atcd',{fr:'Antécédents',en:'Past history',km:'ប្រវត្តិជំងឺពីមុន'}],
+ ['vitals',{fr:'Signes vitaux',en:'Vital signs',km:'សញ្ញាជីវិត'}]
+];
+const GCS={E:[[4,'4 – Spontanée'],[3,'3 – À la parole'],[2,'2 – À la douleur'],[1,'1 – Aucune']],
+ V:[[5,'5 – Orientée'],[4,'4 – Confuse'],[3,'3 – Mots inappropriés'],[2,'2 – Sons incompréhensibles'],[1,'1 – Aucune']],
+ M:[[6,'6 – Obéit aux ordres'],[5,'5 – Localise la douleur'],[4,'4 – Retrait'],[3,'3 – Flexion anormale'],[2,'2 – Extension'],[1,'1 – Aucune']]};
+
+/* build systems */
+const st={};
+$('systems').innerHTML=SYS.map(s=>`<div class="sys" id="s_${s.k}"><div class="sysh"><b>${s.km} · ${s.fr}</b><span class="seg">${['N','A','X'].map(v=>`<button type="button" data-s="${s.k}" data-v="${v}">${v}</button>`).join('')}</span></div><textarea id="t_${s.k}" placeholder="កត់ចំណាំសញ្ញាមិនធម្មតា..."></textarea><div class="chips" id="c_${s.k}" hidden>${s.chips.map(c=>`<button type="button" data-chip="${s.k}">${c}</button>`).join('')}</div></div>`).join('');
+const NORM={general:"Patient conscient, orienté, bon état général, conjonctives colorées, anictérique, pas d'œdème.",
+ ent:"Pharynx non érythémateux, amygdales normales, tympans normaux, pas d'adénopathie cervicale.",
+ cardio:"B1 B2 réguliers, bien frappés, pas de souffle, pouls périphériques perçus, pas de turgescence jugulaire.",
+ resp:"Thorax symétrique, ampliation normale, murmure vésiculaire bien perçu bilatéral, pas de bruit surajouté.",
+ gi:"Abdomen souple, dépressible, indolore, pas d'hépatosplénomégalie, bruits hydro-aériques présents.",
+ cns:"Pas de déficit sensitivo-moteur, pas de raideur méningée, réflexes ostéo-tendineux présents et symétriques.",
+ skin:"Peau normale, pas d'éruption, pas d'œdème des membres inférieurs, TRC < 3 s.",
+ uro:"Fosses lombaires libres, ébranlement lombaire négatif, pas de globe vésical.",
+ mental:"Calme, coopérant, orienté dans le temps et l'espace, humeur normale.",
+ other:"Sans particularité."};
+function setSys(k,v){const t=$('t_'+k),prev=st[k];
+ if(v==='N'&&(prev!=='N'||!t.value.trim()))t.value=NORM[k];
+ if(v==='A'&&t.value.trim()===NORM[k])t.value='';
+ t.placeholder=v==='N'?'ការពិនិត្យធម្មតា — កែបាន':'កត់ចំណាំសញ្ញាមិនធម្មតា...';
+ st[k]=v;const el=$('s_'+k);el.className='sys '+v;el.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));$('c_'+k).hidden=v!=='A'}
+SYS.forEach(s=>setSys(s.k,'N'));
+$('systems').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.s)setSys(b.dataset.s,b.dataset.v);
+ if(b.dataset.chip){const t=$('t_'+b.dataset.chip);t.value=(t.value.trim()?t.value.trim()+', ':'')+b.textContent;}
+});
+$('allN').onclick=()=>SYS.forEach(s=>setSys(s.k,'N'));
+$('allX').onclick=()=>SYS.forEach(s=>setSys(s.k,'X'));
+
+/* GCS */
+['E','V','M'].forEach(x=>{$('g'+x).innerHTML=GCS[x].map(([v,t])=>`<option value="${v}">${t}</option>`).join('')});
+function gcs(){const e=+$('gE').value,v=+$('gV').value,m=+$('gM').value,t=e+v+m;$('gcsT').textContent=t+'/15';$('gcsInc').textContent=`E${e}V${v}M${m}`+(t<=8?' · coma grave':t<=12?' · modéré':t<15?' · léger':'');return {e,v,m,t}}
+['gE','gV','gM'].forEach(id=>$(id).onchange=gcs);gcs();
+
+$('pDate').value=new Date().toISOString().slice(0,10);
+
+/* AI */
+let sample=null;
+if(window.claude&&window.claude.use){window.claude.use('sample').then(s=>{sample=s}).catch(()=>{})}
+async function askAI(prompt){
+ if(sample){const r=await sample(prompt,{modelTier:'default'});return r.text}
+ const key=LS.get('obs_key','');
+ if(!key)throw new Error('សូមដាក់ Anthropic API key ក្នុង ⚙ Settings ជាមុនសិន');
+ const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:LS.get('obs_model','claude-sonnet-5-5'),max_tokens:4000,messages:[{role:'user',content:prompt}]})});
+ const j=await res.json().catch(()=>({}));
+ if(!res.ok)throw new Error((j.error&&j.error.message)||('HTTP '+res.status));
+ return (j.content||[]).map(c=>c.text||'').join('');
+}
+
+function collect(){
+ const g=gcs();
+ return {patient:{name:$('pName').value,age:$('pAge').value,sex:$('pSex').value,date:$('pDate').value,ward:$('pWard').value},
+  lang:$('lang').value,cc:$('cc').value,hpi:$('hpi').value,atcd:$('atcd').value,
+  vitals:{TA:$('vTA').value,FC:$('vFC').value,FR:$('vFR').value,T:$('vT').value,SpO2:$('vSp').value,Poids:$('vP').value,Taille:$('vH').value,Glycemie:$('vG').value},
+  exam:SYS.map(s=>({k:s.k,name:s.en,status:st[s.k],notes:$('t_'+s.k).value})),
+  gcs:`E${g.e}V${g.v}M${g.m} = ${g.t}/15`,summary:$('optSum').checked,extra:$('extra').value};
+}
+function buildPrompt(d){
+ const L={fr:'French (medical French as used in Cambodian hospitals)',en:'English',km:'Khmer (keep standard medical terms/abbreviations in French or English in parentheses where usual)'}[d.lang];
+ return `You are an experienced internal-medicine physician writing a formal hospital "Observation médicale".
+Write it in ${L}. The doctor's notes may be in Khmer, French or English shorthand — interpret them.
+
+STRICT RULES:
+- Use ONLY information provided. Never invent symptoms, durations, findings, values or history.
+- Exam system status: "N" = examined and normal → the "notes" field holds the doctor's normal exam text: use it faithfully (only rephrase lightly or translate to the output language, do not add or remove findings); if notes are empty, write a concise standard normal exam. "A" = abnormal → describe the doctor's notes professionally, then add only a short phrase like "reste de l'examen sans particularité"; do not add any other specific finding. "X" = not examined → write exactly "Non examiné" (or the equivalent in the output language).
+- Present illness: chronological, professional narrative (onset, character, evolution, associated signs, treatments taken) using only given facts; mention pertinent negatives only if stated.
+- Vital signs: format the given values; omit empty ones; compute BMI if weight and height are given.
+- Glasgow: report ${d.gcs}.
+${d.summary?'- Add "summary" (résumé syndromique, 2-3 lines), "diagnoses" (hypothèses diagnostiques: array of 1-5 objects {"dx": diagnosis name in the output language, "icd10": the most specific valid ICD-10-CM code (with dot, e.g. J18.9), "type": "principal" or "differential"}, most likely first) and "workup" (bilan paraclinique suggested, short list). These are suggestions for the doctor.':'- Set "summary" and "workup" to "" and "diagnoses" to [].'}
+${d.extra?'- Extra instruction from the doctor: '+d.extra:''}
+
+Return ONLY a JSON object (no markdown fences) with string values for keys:
+cc, hpi, atcd, vitals, general, ent, cardio, resp, gi, cns, skin, gcs, uro, mental, other, summary, workup
+plus "diagnoses" as the array described above.
+
+DATA:
+${JSON.stringify(d,null,1)}`;
+}
+function parseJSON(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new Error('AI បានឆ្លើយមិនត្រឹមត្រូវ — សាកម្តងទៀត');return JSON.parse(t.slice(a,b+1))}
+
+const PE={fr:'Examen physique',en:'Physical examination',km:'ការពិនិត្យរាងកាយ'};
+const EXTRA={summary:{fr:'Résumé syndromique',en:'Summary',km:'សេចក្តីសង្ខេប'},diagnosis:{fr:'Hypothèses diagnostiques',en:'Diagnostic hypotheses',km:'រោគវិនិច្ឆ័យសន្មត'},workup:{fr:'Bilan paraclinique',en:'Work-up',km:'ការពិនិត្យបន្ថែម'}};
+const GCSL={fr:'Score de Glasgow',en:'Glasgow Coma Scale',km:'Glasgow Coma Scale'};
+const TITLE={fr:'OBSERVATION MÉDICALE',en:'MEDICAL OBSERVATION',km:'កំណត់ត្រាពិនិត្យជំងឺ (OBSERVATION MÉDICALE)'};
+let cur=null;
+function ta(k,v){return `<textarea data-k="${k}" rows="1">${esc(v)}</textarea>`}
+function render(o,d){
+ if(d.mode==='soap')return renderSoap(o,d);
+ cur={o,d};const l=d.lang,p=d.patient;
+ const pt=[p.name,p.age,p.sex,p.ward,p.date].filter(Boolean).map(esc).join(' · ');
+ let h=`<div class="sheet" id="sheet"><p class="ttl">${TITLE[l]}</p><p class="pt">${pt}</p>`;
+ OUT.forEach(([k,n])=>{if(o[k])h+=`<div class="sec"><h3>${n[l]}</h3>${ta(k,o[k])}</div>`});
+ h+=`<div class="sec"><h3>${PE[l]}</h3>`;
+ SYS.forEach((s,i)=>{h+=`<div class="sub"><h4>${s[l]}</h4>${ta(s.k,o[s.k]||'')}</div>`;if(s.k==='skin')h+=`<div class="sub"><h4>${GCSL[l]}</h4>${ta('gcs',o.gcs||d.gcs)}</div>`});
+ h+=`</div>`;
+ if(o.summary)h+=`<div class="sec"><h3>${EXTRA.summary[l]}</h3>${ta('summary',o.summary)}</div>`;
+ if(Array.isArray(o.diagnoses)&&(o.diagnoses.length||d.summary))h+=`<div class="sec"><h3>${EXTRA.diagnosis[l]}</h3><div id="dxList"></div><div class="noprint" style="margin-top:8px"><input id="dxQ" placeholder="ស្វែងរក ICD-10 ដើម្បីបន្ថែម (កូដ ឬឈ្មោះ)..."><div id="dxRes" class="hist" style="margin-top:6px"></div></div></div>`;
+ else if(o.diagnosis)h+=`<div class="sec"><h3>${EXTRA.diagnosis[l]}</h3>${ta('diagnosis',o.diagnosis)}</div>`;
+ if(o.workup)h+=`<div class="sec"><h3>${EXTRA.workup[l]}</h3>${ta('workup',o.workup)}</div>`;
+ h+=`</div>`;
+ $('out').innerHTML=h;
+ $('out').querySelectorAll('textarea[data-k]').forEach(t=>{fit(t);t.oninput=()=>{fit(t);cur.o[t.dataset.k]=t.value;saveCur()}});
+ if($('dxList')){drawDx();$('dxQ').oninput=searchDx}
+}
+/* diagnoses with ICD-10 */
+const norm=c=>String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const ICDK={fr:'fr',en:'en',km:'kh'};
+function look(code){if(!icd)return null;return icd.get(norm(code))||null}
+function drawDx(){
+ const l=cur.d.lang,list=cur.o.diagnoses;
+ $('dxList').innerHTML=list.length?list.map((x,i)=>{const r=look(x.icd10);
+  const badge=!icd?'':r?`<span style="color:var(--ok);font-size:13px">✓ មានក្នុងតារាង — ${esc(r[ICDK[l]]||r.en||'')}</span>`:`<span style="color:var(--red);font-size:13px">⚠ កូដនេះមិនមានក្នុងតារាងរបស់អ្នក — សូមពិនិត្យ</span>`;
+  return `<div class="sub" style="display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:6px;align-items:start"><input data-dx="${i}" data-f="icd10" value="${esc(x.icd10)}" style="font-weight:600;min-height:38px;padding:6px 8px"><div><textarea data-dx="${i}" data-f="dx" rows="1" style="min-height:38px">${esc(x.dx)}</textarea>${x.type==='principal'?'<span class="note">principal · </span>':''}${badge}</div><button type="button" class="noprint" data-rm="${i}" aria-label="លុប" style="min-height:38px">✕</button></div>`}).join(''):'<p class="note">គ្មាន</p>';
+ $('dxList').querySelectorAll('textarea').forEach(fit);
+}
+$('out').addEventListener('input',e=>{const t=e.target;if(t.dataset.dx==null)return;cur.o.diagnoses[+t.dataset.dx][t.dataset.f]=t.value;if(t.tagName==='TEXTAREA')fit(t);saveCur();if(t.dataset.f==='icd10'){clearTimeout(t._t);t._t=setTimeout(()=>{drawDx();const n=$('dxList').querySelector(`input[data-dx="${t.dataset.dx}"]`);if(n){n.focus();n.setSelectionRange(99,99)}},700)}});
+$('out').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!cur)return;
+ if(b.dataset.rm!=null){cur.o.diagnoses.splice(+b.dataset.rm,1);drawDx();saveCur()}
+ if(b.dataset.add){const r=icd.get(b.dataset.add),l=cur.d.lang;cur.o.diagnoses.push({dx:r[ICDK[l]]||r.en,icd10:r.code,type:'differential'});$('dxQ').value='';$('dxRes').innerHTML='';drawDx();saveCur()}
+});
+function searchDx(){const q=$('dxQ').value.trim().toLowerCase();const box=$('dxRes');
+ if(!icd){box.innerHTML=q?'<p class="note">សូមផ្ទុកតារាង ICD-10 ជាមុនសិន</p>':'';return}
+ if(q.length<2){box.innerHTML='';return}
+ const nq=norm(q),out=[];
+ for(const r of icd.values()){if(r.k.startsWith(nq)||r.s.includes(q)){out.push(r);if(out.length>=15)break}}
+ box.innerHTML=out.map(r=>`<button type="button" data-add="${esc(r.k)}"><b>${esc(r.code)}</b> — ${esc(r.en)}${r.kh?' · '+esc(r.kh):''}</button>`).join('')||'<p class="note">រកមិនឃើញ</p>';
+}
+/* ICD table: load, store in IndexedDB */
+let icd=null;
+function idb(){return new Promise((ok,no)=>{try{const r=indexedDB.open('obs_icd',1);r.onupgradeneeded=()=>r.result.createObjectStore('t');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}})}
+async function idbPut(v){const db=await idb();return new Promise((ok,no)=>{const tx=db.transaction('t','readwrite');tx.objectStore('t').put(v,'rows');tx.oncomplete=ok;tx.onerror=()=>no(tx.error)})}
+async function idbGet(){const db=await idb();return new Promise((ok,no)=>{const q=db.transaction('t').objectStore('t').get('rows');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}
+function useRows(rows){icd=new Map();for(const r of rows){const k=norm(r[0]);if(!k)continue;const code=/^[A-Z]\d\d[A-Z0-9]/.test(k)&&!String(r[0]).includes('.')&&k.length>3?k.slice(0,3)+'.'+k.slice(3):String(r[0]).trim();icd.set(k,{k,code,en:r[1]||'',kh:r[2]||'',fr:r[3]||'',s:(k+' '+r[1]+' '+r[2]+' '+r[3]).toLowerCase()})}
+ $('icdStat').textContent='✓ '+icd.size.toLocaleString()+' កូដ';if(cur&&$('dxList'))drawDx()}
+function loadLib(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=()=>no(new Error('ផ្ទុក library មិនបាន'));document.head.appendChild(s)})}
+$('icdFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('icdStat').textContent='កំពុងផ្ទុក...';
+ try{await loadLib();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const all=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
+  let hi=all.findIndex(r=>r.some(c=>/icd/i.test(String(c))));if(hi<0)hi=0;const H=all[hi].map(c=>String(c).trim().toLowerCase());
+  const col=(re,d)=>{const i=H.findIndex(h=>re.test(h));return i<0?d:i};
+  const ci=col(/icd/,0),ce=col(/^(en|eng|english)/,1),ck=col(/^(kh|km|khmer|ខ្មែរ)/,2),cf=col(/^(fr|fra|fren|fran)/,3);
+  const rows=all.slice(hi+1).map(r=>[String(r[ci]).trim(),String(r[ce]??'').trim(),String(r[ck]??'').trim(),String(r[cf]??'').trim()]).filter(r=>r[0]);
+  if(!rows.length)throw new Error('រកមិនឃើញជួរ ICD');
+  useRows(rows);try{await idbPut(rows)}catch(err){$('icdStat').textContent+=' (មិនអាចរក្សាទុកក្នុង browser — ត្រូវផ្ទុកម្តងទៀតពេលបើកលើកក្រោយ)'}
+ }catch(err){$('icdStat').textContent='បញ្ហា: '+err.message}
+ e.target.value='';
+};
+$('icdDel').onclick=async()=>{icd=null;$('icdStat').textContent='មិនទាន់ផ្ទុក';try{await idbPut([])}catch(e){}if(cur&&$('dxList'))drawDx()};
+idbGet().then(r=>{if(r&&r.length)useRows(r)}).catch(()=>{});
+function fit(t){t.style.height='auto';t.style.height=t.scrollHeight+2+'px'}
+function asText(){
+ if(!cur)return '';if(cur.d.mode==='soap')return textSoap();const {o,d}=cur,l=d.lang,p=d.patient;let s=TITLE[l]+'\n'+[p.name,p.age,p.sex,p.ward,p.date].filter(Boolean).join(' · ')+'\n\n';
+ OUT.forEach(([k,n])=>{if(o[k])s+=n[l].toUpperCase()+'\n'+o[k]+'\n\n'});
+ s+=PE[l].toUpperCase()+'\n';
+ SYS.forEach(x=>{s+='- '+x[l]+': '+(o[x.k]||'')+'\n';if(x.k==='skin')s+='- '+GCSL[l]+': '+(o.gcs||d.gcs)+'\n'});
+ if(o.summary)s+='\n'+EXTRA.summary[l].toUpperCase()+'\n'+o.summary+'\n';
+ if(Array.isArray(o.diagnoses)&&o.diagnoses.length)s+='\n'+EXTRA.diagnosis[l].toUpperCase()+'\n'+o.diagnoses.map((x,i)=>(i+1)+'. '+x.dx+(x.icd10?' ['+x.icd10+']':'')+(x.type==='principal'?' (principal)':'')).join('\n')+'\n';
+ else if(o.diagnosis)s+='\n'+EXTRA.diagnosis[l].toUpperCase()+'\n'+o.diagnosis+'\n';
+ if(o.workup)s+='\n'+EXTRA.workup[l].toUpperCase()+'\n'+o.workup+'\n';
+ return s.trim();
+}
+
+
+/* ===== SOAP consultation mode ===== */
+const TPL=[
+ {k:'hta',km:'លើសឈាម',fr:'HTA',s:['Observance bonne','Oubli de prises','Pas de plainte','Céphalées','Vertiges','Douleur thoracique',"Dyspnée d'effort",'Palpitations','Toux sèche (IEC)','Œdèmes des chevilles','TA à domicile contrôlée'],o:['Auscultation cardiaque normale',"Pas d'œdème des MI",'Pouls périphériques perçus']},
+ {k:'dt',km:'ទឹកនោមផ្អែម',fr:'Diabète',s:['Observance bonne','Polyurie-polydipsie','Hypoglycémies','Paresthésies des pieds','Baisse de la vision','Plaie du pied','Pas de plainte'],o:['Examen des pieds normal','Monofilament normal','Pas de plaie','Pouls pédieux perçus']},
+ {k:'contra',km:'ពន្យាកំណើត',fr:'Contraception',s:['Pilule COC','Pilule progestative','Injectable DMPA (3 mois)','Implant','DIU','Préservatif','Saignements irréguliers','Aménorrhée','Céphalées','Prise de poids',"Pas d'effet indésirable",'DDR: '],o:['Test de grossesse négatif','Seins normaux','Pas de varices']},
+ {k:'lip',km:'ខ្លាញ់ក្នុងឈាម',fr:'Dyslipidémie',s:['Observance bonne','Myalgies sous statine','Pas de plainte'],o:[]},
+ {k:'asth',km:'ហឺត',fr:'Asthme / BPCO',s:['Symptômes diurnes < 2/sem','Réveils nocturnes','Utilisation fréquente de Ventolin','Crise récente','Bien contrôlé'],o:['Auscultation pulmonaire normale','Sibilants']},
+ {k:'gout',km:'ហ្គោត',fr:'Goutte',s:['Pas de crise','Crise récente','Douleur articulaire'],o:["Pas d'arthrite",'Tophus']},
+ {k:'thy',km:'ទីរ៉ូអ៊ីត',fr:'Dysthyroïdie',s:['Palpitations','Asthénie','Perte de poids','Prise de poids','Tremblements'],o:['Pas de goitre','Goitre']},
+ {k:'gas',km:'ក្រពះ',fr:'Gastrite / RGO',s:['Épigastralgies','Pyrosis','Amélioration sous traitement'],o:['Abdomen souple indolore']},
+ {k:'oth',km:'ផ្សេងៗ',fr:'Autre',s:['Pas de plainte','Observance bonne'],o:[]}
+];
+const tplOn=new Set();
+function drawTpl(){
+ $('tpls').innerHTML=TPL.map(t=>`<button type="button" data-t="${t.k}" class="${tplOn.has(t.k)?'on':''}">${t.km} · ${t.fr}</button>`).join('');
+ const sel=TPL.filter(t=>tplOn.has(t.k));
+ const uniq=a=>[...new Set(a)];
+ $('sChips').innerHTML=uniq(sel.flatMap(t=>t.s)).map(c=>`<button type="button" data-to="sNote">${esc(c)}</button>`).join('');
+ $('oChips').innerHTML=uniq(['Examen clinique normal',...sel.flatMap(t=>t.o)]).map(c=>`<button type="button" data-to="oNote">${esc(c)}</button>`).join('');
+}
+$('tpls').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.t;tplOn.has(k)?tplOn.delete(k):tplOn.add(k);drawTpl();
+ if(!$('sMotif').value.trim()||$('sMotif').dataset.auto){const n=TPL.filter(t=>tplOn.has(t.k)).map(t=>t.fr).join(' + ');$('sMotif').value=n?'Suivi / renouvellement de traitement : '+n:'';$('sMotif').dataset.auto=n?'1':''}};
+$('sMotif').oninput=()=>{$('sMotif').dataset.auto=''};
+document.querySelector('.wrap').addEventListener('click',e=>{const b=e.target.closest('button[data-to]');if(!b)return;const t=$(b.dataset.to);t.value=(t.value.trim()?t.value.trim()+', ':'')+b.textContent;});
+drawTpl();
+
+function setMode(m){document.body.classList.toggle('soap',m==='soap');$('mObs').classList.toggle('on',m!=='soap');$('mSoap').classList.toggle('on',m==='soap');LS.set('obs_mode',m)}
+const mode=()=>document.body.classList.contains('soap')?'soap':'obs';
+$('mObs').onclick=()=>setMode('obs');$('mSoap').onclick=()=>setMode('soap');
+setMode(LS.get('obs_mode','obs'));
+
+function collectSoap(){
+ const tpl=TPL.filter(t=>tplOn.has(t.k)).map(t=>t.fr);
+ return {mode:'soap',patient:{name:$('pName').value,age:$('pAge').value,sex:$('pSex').value,date:$('pDate').value,ward:$('pWard').value},
+  lang:$('lang').value,conditions:tpl,cc:$('sMotif').value||tpl.join(' + '),subjective:$('sNote').value,
+  current_medications:$('rx').value.split('\n').map(s=>s.trim()).filter(Boolean),renew_same_treatment:$('rxSame').checked,
+  vitals:{TA:$('vTA').value,FC:$('vFC').value,FR:$('vFR').value,T:$('vT').value,SpO2:$('vSp').value,Poids:$('vP').value,Taille:$('vH').value,Glycemie:$('vG').value},
+  exam_systems:SYS.map(s=>({k:s.k,name:s.en,status:st[s.k],notes:$('t_'+s.k).value})),exam_notes:$('oNote').value,labs:$('oLab').value,plan_notes:$('pNote').value,next_visit:$('pRdv').value,ai_suggestions:$('aiSug').checked,extra:$('extra').value};
+}
+function promptSoap(d){
+ const L={fr:'French (medical French as used in Cambodian clinics)',en:'English',km:'Khmer (keep drug names, doses and standard medical terms in Latin script)'}[d.lang];
+ return `You are an experienced general practitioner writing a concise outpatient follow-up consultation note in SOAP format, in ${L}.
+The doctor's notes may be in Khmer, French or English shorthand — interpret them. This is typically a chronic-disease follow-up or prescription renewal (hypertension, diabetes, contraception, etc.).
+
+STRICT RULES:
+- Use ONLY information provided. Never invent symptoms, findings, values, history or drugs.
+- NEVER change a drug name, strength, dose, frequency or duration given by the doctor; only format it. Do not add drugs.
+- If renew_same_treatment is true, the plan states the treatment is renewed unchanged (unless plan_notes say otherwise). Treatment changes come only from plan_notes.
+- "O": vital signs (format given values, omit empty ones, compute BMI if weight and height are given) and labs only — NOT the physical exam.
+- Physical examination by system (exam_systems): "N" = examined and normal → the "notes" field holds the doctor's normal exam text: use it faithfully (only rephrase lightly or translate, do not add or remove findings; if empty, write a concise standard normal exam); "A" = abnormal → describe the doctor's notes professionally, then a short phrase like "reste sans particularité", no other specific finding; "X" = not examined → write exactly "Non examiné" (or the equivalent in the output language). Integrate exam_notes into the matching system(s) (e.g. foot exam → skin & extremities, breasts → other).
+- Assessment: for each condition, state control status only when the given data allow it (e.g. BP target < 140/90 mmHg, < 130/80 in diabetics; HbA1c < 7%); otherwise say control is to be assessed. Keep it short.
+- Plan: treatment (renewed / changes), advice: brief standard lifestyle advice relevant to the conditions is allowed, investigations only if in plan_notes, next visit if given.
+${d.ai_suggestions?'- "ai_notes": up to 6 short bullet suggestions FOR THE DOCTOR ONLY, based on current guidelines: possible treatment adjustment if not at target, missing periodic monitoring (e.g. HbA1c every 3 months, creatinine/kalaemia under IEC/ARA2, lipid profile, eye fundus, foot exam, BP and weight for hormonal contraception, contraindications or interactions). Do not repeat the note.':'- "ai_notes": "".'}
+${d.extra?'- Extra instruction from the doctor: '+d.extra:''}
+
+Return ONLY a JSON object (no markdown fences) with keys:
+"S" (string), "O" (string), "general", "ent", "cardio", "resp", "gi", "cns", "skin", "uro", "mental", "other" (strings, one per exam system), "A" (string),
+"diagnoses": array of {"dx": name in output language, "icd10": most specific valid ICD-10-CM code with dot (e.g. I10, E11.9, Z30.41), "type": "principal" or "secondary"},
+"rx": array of {"drug","dose","freq","duration"} taken exactly from current_medications (empty strings for missing parts),
+"P" (string, without the drug list), "next_visit" (string), "ai_notes" (string).
+
+DATA:
+${JSON.stringify(d,null,1)}`;
+}
+const ST={title:{fr:'CONSULTATION DE SUIVI',en:'FOLLOW-UP CONSULTATION',km:'ការពិគ្រោះតាមដាន (CONSULTATION)'},
+ S:{fr:'S — Subjectif',en:'S — Subjective',km:'S — Subjective'},O:{fr:'O — Objectif',en:'O — Objective',km:'O — Objective'},
+ A:{fr:'A — Évaluation',en:'A — Assessment',km:'A — Assessment'},P:{fr:'P — Plan',en:'P — Plan',km:'P — Plan'},
+ rx:{fr:'Traitement',en:'Treatment',km:'ថ្នាំ'},rdv:{fr:'Prochain rendez-vous',en:'Next visit',km:'ណាត់លើកក្រោយ'},
+ dx:{fr:'Diagnostics',en:'Diagnoses',km:'រោគវិនិច្ឆ័យ'}};
+const rxLine=r=>[r.drug,r.dose,r.freq,r.duration].filter(x=>x&&String(x).trim()).join(' — ');
+function renderSoap(o,d){
+ cur={o,d};const l=d.lang,p=d.patient;
+ if(o.rxText==null)o.rxText=(Array.isArray(o.rx)?o.rx.map(rxLine):[]).join('\n')||d.current_medications.join('\n');
+ if(!Array.isArray(o.diagnoses))o.diagnoses=[];
+ const pt=[p.name,p.age,p.sex,p.ward,p.date].filter(Boolean).map(esc).join(' · ');
+ let h=`<div class="sheet"><p class="ttl">${ST.title[l]}</p><p class="pt">${pt}</p>`;
+ h+=`<div class="sec"><h3>${ST.S[l]}</h3>${ta('S',o.S||'')}</div><div class="sec"><h3>${ST.O[l]}</h3>${ta('O',o.O||'')}<div class="sub"><h4 style="color:var(--red)">${PE[l]}</h4></div>${SYS.map(s=>`<div class="sub"><h4>${s[l]}</h4>${ta(s.k,o[s.k]||'')}</div>`).join('')}</div>`;
+ h+=`<div class="sec"><h3>${ST.A[l]}</h3>${ta('A',o.A||'')}<div class="sub"><h4>${ST.dx[l]}</h4><div id="dxList"></div><div class="noprint" style="margin-top:8px"><input id="dxQ" placeholder="ស្វែងរក ICD-10 ដើម្បីបន្ថែម (កូដ ឬឈ្មោះ)..."><div id="dxRes" class="hist" style="margin-top:6px"></div></div></div></div>`;
+ h+=`<div class="sec"><h3>${ST.P[l]}</h3><div class="sub"><h4>${ST.rx[l]}</h4>${ta('rxText',o.rxText)}</div>${ta('P',o.P||'')}<div class="sub"><h4>${ST.rdv[l]}</h4>${ta('next_visit',o.next_visit||'')}</div></div>`;
+ if(o.ai_notes)h+=`<div class="ainote noprint"><h3>💡 AI ណែនាំ (សម្រាប់គ្រូពេទ្យ — មិនចេញលើក្រដាស)</h3><p>${esc(o.ai_notes)}</p></div>`;
+ h+=`</div>`;
+ $('out').innerHTML=h;bindOut();
+}
+function bindOut(){$('out').querySelectorAll('textarea[data-k]').forEach(t=>{fit(t);t.oninput=()=>{fit(t);cur.o[t.dataset.k]=t.value;saveCur()}});if($('dxList')){drawDx();$('dxQ').oninput=searchDx}}
+function dxPaper(o,l){return Array.isArray(o.diagnoses)&&o.diagnoses.length?`<ol>${o.diagnoses.map(x=>`<li>${esc(x.dx)}${x.icd10?` <span class="code">[${esc(x.icd10)}]</span>`:''}</li>`).join('')}</ol>`:''}
+function paperSoap(){
+ const {o,d}=cur,l=d.lang,p=d.patient,L=PL[l],hosp=LS.get('obs_hosp',''),doc=LS.get('obs_doc','');
+ const dt=p.date?p.date.split('-').reverse().join('/'):'';
+ let h=`<div class="hd"><b>${esc(hosp||' ')}</b><span>${esc(dt)}</span></div><h1>${ST.title[l]}</h1>`;
+ h+=`<div class="pbox">${[[L[0],p.name],[L[1],p.age],[L[2],p.sex],[L[3],dt],[L[4],p.ward],[L[5],doc]].map(([a,b])=>`<div><i>${a}</i>${esc(b||'—')}</div>`).join('')}</div>`;
+ h+=`<h2>${ST.S[l]}</h2>${P(o.S||'')}<h2>${ST.O[l]}</h2>${P(o.O||'')}${SYS.some(s=>o[s.k])?`<p style="margin-top:4px"><b>${PE[l]} :</b></p><table>${SYS.map(s=>`<tr><td>${s[l]}</td><td>${esc(o[s.k]||'')}</td></tr>`).join('')}</table>`:''}<h2>${ST.A[l]}</h2>${P(o.A||'')}${dxPaper(o,l)}`;
+ const rx=(o.rxText||'').split('\n').map(s=>s.trim()).filter(Boolean);
+ h+=`<h2>${ST.P[l]}</h2>`;
+ if(rx.length)h+=`<p><b>${ST.rx[l]} :</b></p><ol>${rx.map(r=>`<li>${esc(r)}</li>`).join('')}</ol>`;
+ if(o.P)h+=P(o.P);
+ if(o.next_visit)h+=`<p style="margin-top:6px"><b>${ST.rdv[l]} :</b> ${esc(o.next_visit)}</p>`;
+ h+=`<div class="sig"><div>${L[6]}<p>${esc(doc||'')}</p></div></div>`;
+ return h;
+}
+function textSoap(){
+ const {o,d}=cur,l=d.lang,p=d.patient;
+ let s=ST.title[l]+'\n'+[p.name,p.age,p.sex,p.ward,p.date].filter(Boolean).join(' · ')+'\n\n';
+ s+=ST.S[l]+'\n'+(o.S||'')+'\n\n'+ST.O[l]+'\n'+(o.O||'')+'\n'+(SYS.some(x=>o[x.k])?PE[l]+':\n'+SYS.map(x=>'- '+x[l]+': '+(o[x.k]||'')).join('\n')+'\n':'')+'\n'+ST.A[l]+'\n'+(o.A||'')+'\n';
+ if(o.diagnoses&&o.diagnoses.length)s+=o.diagnoses.map((x,i)=>(i+1)+'. '+x.dx+(x.icd10?' ['+x.icd10+']':'')).join('\n')+'\n';
+ s+='\n'+ST.P[l]+'\n';
+ const rx=(o.rxText||'').split('\n').map(x=>x.trim()).filter(Boolean);
+ if(rx.length)s+=ST.rx[l]+':\n'+rx.map((r,i)=>(i+1)+'. '+r).join('\n')+'\n';
+ if(o.P)s+=o.P+'\n';if(o.next_visit)s+=ST.rdv[l]+': '+o.next_visit+'\n';
+ return s.trim();
+}
+
+/* paper view (A4) */
+const PL={fr:['Nom','Âge','Sexe','Date','Service / Lit','Médecin','Signature du médecin'],en:['Name','Age','Sex','Date','Ward / Bed','Doctor','Doctor signature'],km:['ឈ្មោះ','អាយុ','ភេទ','កាលបរិច្ឆេទ','សេវា / គ្រែ','គ្រូពេទ្យ','ហត្ថលេខាគ្រូពេទ្យ']};
+const P=s=>`<p>${esc(s)}</p>`;
+function paperHTML(){
+ if(cur.d.mode==='soap')return paperSoap();
+ const {o,d}=cur,l=d.lang,p=d.patient,L=PL[l],hosp=LS.get('obs_hosp',''),doc=LS.get('obs_doc','');
+ const dt=p.date?p.date.split('-').reverse().join('/'):'';
+ let h=`<div class="hd"><b>${esc(hosp||' ')}</b><span>${esc(dt)}</span></div><h1>${TITLE[l]}</h1>`;
+ h+=`<div class="pbox">${[[L[0],p.name],[L[1],p.age],[L[2],p.sex],[L[3],dt],[L[4],p.ward],[L[5],doc]].map(([a,b])=>`<div><i>${a}</i>${esc(b||'—')}</div>`).join('')}</div>`;
+ OUT.forEach(([k,n])=>{if(o[k]&&k!=='vitals')h+=`<h2>${n[l]}</h2>${P(o[k])}`;if(k==='vitals'&&o.vitals)h+=`<h2>${n[l]}</h2>${P(o.vitals)}`});
+ h+=`<h2>${PE[l]}</h2><table>`;
+ SYS.forEach(x=>{h+=`<tr><td>${x[l]}</td><td>${esc(o[x.k]||'')}</td></tr>`;if(x.k==='skin')h+=`<tr><td>${GCSL[l]}</td><td>${esc(o.gcs||d.gcs)}</td></tr>`});
+ h+=`</table>`;
+ if(o.summary)h+=`<h2>${EXTRA.summary[l]}</h2>${P(o.summary)}`;
+ if(Array.isArray(o.diagnoses)&&o.diagnoses.length)h+=`<h2>${EXTRA.diagnosis[l]}</h2><ol>${o.diagnoses.map(x=>`<li>${esc(x.dx)}${x.icd10?` <span class="code">[${esc(x.icd10)}]</span>`:''}${x.type==='principal'?' <i>(principal)</i>':''}</li>`).join('')}</ol>`;
+ else if(o.diagnosis)h+=`<h2>${EXTRA.diagnosis[l]}</h2>${P(o.diagnosis)}`;
+ if(o.workup)h+=`<h2>${EXTRA.workup[l]}</h2>${P(o.workup)}`;
+ h+=`<div class="sig"><div>${L[6]}<p>${esc(doc||'')}</p></div></div>`;
+ return h;
+}
+function openPaper(){if(!cur){msg('មិនទាន់មាន Observation — ចុច ✦ AI សរសេរ ជាមុនសិន',1);return}$('a4').innerHTML=paperHTML();$('paper').hidden=false;document.body.classList.add('pp');$('paper').scrollTop=0}
+function closePaper(){$('paper').hidden=true;document.body.classList.remove('pp')}
+$('paperB').onclick=openPaper;$('pClose').onclick=closePaper;
+$('pCopy').onclick=async()=>{try{await navigator.clipboard.writeText(asText());$('pCopy').textContent='✓ Copied';setTimeout(()=>$('pCopy').textContent='Copy',1500)}catch(e){$('pCopy').textContent='Copy មិនបាន'}};
+$('pPrint').onclick=()=>{try{window.print()}catch(e){$('pPrint').textContent='Print មិនបាននៅទីនេះ'}};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('paper').hidden)closePaper()});
+
+/* history */
+let curId=null;
+function saveCur(){if(!cur)return;const h=LS.get('obs_hist',[]);const i=h.findIndex(x=>x.id===curId);const rec={id:curId,t:Date.now(),o:cur.o,d:cur.d};if(i>=0)h[i]=rec;else h.unshift(rec);LS.set('obs_hist',h.slice(0,20));showHist()}
+function showHist(){const h=LS.get('obs_hist',[]);$('hist').innerHTML=h.length?h.map(x=>`<button type="button" data-id="${esc(x.id)}">${x.d.mode==='soap'?'SOAP · ':''}${esc(x.d.patient.name||'—')} · ${esc(x.d.patient.date)} · ${esc((x.d.cc||'').slice(0,40))}</button>`).join(''):'<p class="note">មិនទាន់មាន</p>'}
+$('hist').onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=LS.get('obs_hist',[]).find(r=>r.id===b.dataset.id);if(x){curId=x.id;render(x.o,x.d);openPaper()}};
+showHist();
+
+/* actions */
+function msg(t,err){let m=$('msgL');if(!m){m=document.createElement('p');m.id='msgL';m.className='msg';$('out').before(m)}m.textContent=t;m.className='msg'+(err?' err':'')}
+$('gen').onclick=async()=>{
+ const soap=mode()==='soap',d=soap?collectSoap():collect();
+ if(soap&&!d.conditions.length&&!d.cc.trim()&&!d.subjective.trim()&&!d.current_medications.length){msg('សូមជ្រើសប្រភេទជំងឺ ឬបញ្ចូលមូលហេតុមក / ថ្នាំ ជាមុនសិន',1);return}
+ if(!soap&&!d.cc.trim()&&!d.hpi.trim()){msg('សូមបញ្ចូល Chief complaint ឬ Present illness ជាមុនសិន',1);return}
+ const b=$('gen');b.disabled=true;b.textContent='កំពុងសរសេរ...';msg('AI កំពុងសរសេរ Observation...');
+ try{const o=parseJSON(await askAI(soap?promptSoap(d):buildPrompt(d)));curId=String(Date.now());render(o,d);saveCur();msg('✓ រួចរាល់ — ចុច "← កែ" ដើម្បីកែ, "📄 ក្រដាស" ដើម្បីមើលម្តងទៀត');openPaper()}
+ catch(e){msg('បញ្ហា: '+(e.message||e.code||e),1)}
+ finally{b.disabled=false;b.textContent='✦ AI សរសេរ'}
+};
+$('copy').onclick=async()=>{const t=asText();if(!t){msg('មិនទាន់មាន Observation',1);return}try{await navigator.clipboard.writeText(t);msg('✓ បាន Copy — បិទភ្ជាប់ក្នុង EMR / Telegram')}catch(e){msg('Copy មិនបាន — សូមជ្រើសអត្ថបទដោយដៃ',1)}};
+$('prt').onclick=()=>{if(cur)openPaper();try{window.print()}catch(e){msg('Print មិនដំណើរការនៅទីនេះ — ប្រើ Copy ឬបើកលើ GitHub Pages',1)}};
+$('clr').onclick=()=>{['pName','pAge','pWard','cc','hpi','atcd','vTA','vFC','vFR','vT','vSp','vP','vH','vG','extra'].forEach(i=>$(i).value='');['sMotif','sNote','rx','oNote','oLab','pNote','pRdv'].forEach(i=>$(i).value='');$('rxSame').checked=true;tplOn.clear();drawTpl();$('pSex').value='';SYS.forEach(s=>{st[s.k]='';setSys(s.k,'N')});['gE','gV','gM'].forEach(i=>$(i).selectedIndex=0);gcs();$('out').innerHTML='';cur=null;curId=null;msg('');window.scrollTo({top:0,behavior:'smooth'})};
+
+/* settings */
+$('set').onclick=()=>{$('key').value=LS.get('obs_key','');$('hosp').value=LS.get('obs_hosp','');$('doc').value=LS.get('obs_doc','');$('model').value=LS.get('obs_model','claude-sonnet-5-5');$('aiStat').textContent=sample?'✓ AI ភ្ជាប់តាម Claude រួចហើយ (មិនចាំបាច់ key)':'នៅលើ GitHub Pages ត្រូវការ API key';try{$('dlg').showModal()}catch(e){$('dlg').setAttribute('open','')}};
+$('dlgX').onclick=()=>$('dlg').close();
+$('dlgS').onclick=()=>{LS.set('obs_key',$('key').value.trim());LS.set('obs_model',$('model').value);LS.set('obs_hosp',$('hosp').value.trim());LS.set('obs_doc',$('doc').value.trim());$('dlg').close();msg('✓ បានរក្សាទុកការកំណត់')};
+$('lang').value=LS.get('obs_lang','fr');$('lang').onchange=()=>LS.set('obs_lang',$('lang').value);
+}
+</script>
+</body>
+</html>
