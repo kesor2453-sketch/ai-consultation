@@ -76,3 +76,16 @@ function verifyUser_(idToken) {
 function out_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
+
+/**
+ * ជំហានដាក់ key ម្តងគត់ / One-time setup:
+ * 1) ដាក់ key និង Gmail ពិតនៅខាងក្រោម  2) ជ្រើស "setup" ក្បែរប៊ូតុង ▶ Run ហើយចុច Run
+ * 3) ពេលបានហើយ ប្តូរ key ត្រឡប់ទៅជា 'sk-ant-PASTE-YOUR-KEY-HERE' វិញ ហើយ Save
+ */
+function setup() {
+  PropertiesService.getScriptProperties().setProperties({
+    ANTHROPIC_API_KEY: 'sk-ant-PASTE-YOUR-KEY-HERE',
+    ALLOWED_EMAILS: 'your-gmail@gmail.com'
+  });
+  Logger.log(PropertiesService.getScriptProperties().getKeys());
+}
