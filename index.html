@@ -365,7 +365,7 @@ $('pDate').value=new Date().toISOString().slice(0,10);
 /* AI */
 let sample=null;
 if(window.claude&&window.claude.use){window.claude.use('sample').then(s=>{sample=s}).catch(()=>{})}
-const PROXY_DEFAULT='';
+const PROXY_DEFAULT='https://script.google.com/macros/s/AKfycbzVqBwWuxM7UzPjymifdvtOfNnCNsefeq2fbfAUiXaLvBWNrp2-r0o3sXDJ_GdY962y/exec';
 const proxyURL=()=>{const u=(LS.get('obs_proxy','')||PROXY_DEFAULT).trim();return /^https:\/\/script\.google(usercontent)?\.com\//.test(u)?u:''};
 async function askAI(prompt){
  if(sample){const r=await sample(prompt,{modelTier:'default'});return r.text}
