@@ -3,13 +3,14 @@
  *
  * Script Properties (Project Settings → Script Properties):
  *   ANTHROPIC_API_KEY  = sk-ant-...            (required, never put it in the web page)
- *   ALLOWED_EMAILS     = you@gmail.com, colleague@gmail.com   (Google accounts allowed to use AI)
+ *   ALLOWED_EMAILS     = kesor2453@gmail.com, colleague@gmail.com   (optional — default: kesor2453@gmail.com)
  *
  * Deploy → New deployment → Web app → Execute as: Me → Who has access: Anyone
  * The web page sends the doctor's Firebase sign-in token; this script checks it
  * and the e-mail allow-list before calling the AI.
  */
 const FIREBASE_WEB_API_KEY = 'AIzaSyBZfvArwJSZ4lzUO0wwiXIC_xZJN8RXtes'; // public web key of project ai-consultation-5af46
+const DEFAULT_ALLOWED_EMAILS = 'kesor2453@gmail.com'; // used when ALLOWED_EMAILS property is empty
 const MODELS = ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5-5'];
 
 function doPost(e) {
@@ -25,7 +26,7 @@ function doPost(e) {
     if (!email) return out_({ error: 'Please sign in with Google first (token invalid or expired)' });
 
     // 2) Check the allow-list
-    const allowed = (props.getProperty('ALLOWED_EMAILS') || '')
+    const allowed = (props.getProperty('ALLOWED_EMAILS') || DEFAULT_ALLOWED_EMAILS)
       .toLowerCase().split(/[,;\s]+/).filter(String);
     if (allowed.indexOf(email.toLowerCase()) < 0) return out_({ error: 'Account not allowed: ' + email });
 
@@ -85,7 +86,7 @@ function out_(o) {
 function setup() {
   PropertiesService.getScriptProperties().setProperties({
     ANTHROPIC_API_KEY: 'sk-ant-PASTE-YOUR-KEY-HERE',
-    ALLOWED_EMAILS: 'your-gmail@gmail.com'
+    ALLOWED_EMAILS: 'kesor2453@gmail.com'
   });
   Logger.log(PropertiesService.getScriptProperties().getKeys());
 }
