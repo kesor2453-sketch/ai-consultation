@@ -899,6 +899,47 @@ function applyLang(){
 }
 $('lang').onchange=applyLang;
 i18nDOM();setTimeout(clampAll,50);window.addEventListener('resize',()=>{clearTimeout(window.__ct);window.__ct=setTimeout(clampAll,200)});
+
+/* ===== Rx Clinic link: receive a patient from Rx Clinic (/note/) and send the finished observation back ===== */
+(function(){
+ const RXK='rx2obs',OBK='obs2rx',FRESH=3600000;
+ const sexOf=s=>{s=String(s||'').trim().toLowerCase();return /^(m|male|h|homme|ប្រុស)/.test(s)?'M':/^(f|female|femme|ស្រី)/.test(s)?'F':''};
+ const put=(id,v)=>{const e=$(id);if(!e||v==null||!String(v).trim())return;e.value=String(v).trim();e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));if(e.tagName==='TEXTAREA')fit(e)};
+ function importRx(){
+  let h=null;try{h=JSON.parse(localStorage.getItem(RXK)||'null')}catch(e){}
+  if(!h||Date.now()-(h.t||0)>FRESH)return;
+  try{localStorage.removeItem(RXK)}catch(e){}
+  if(mode()!=='obs'&&$('mObs'))$('mObs').click();
+  const p=h.patient||{},v=h.vitals||{};
+  put('pName',p.name);put('pAge',p.age);const sx=sexOf(p.sex);if(sx)put('pSex',sx);put('pWard',p.ward);
+  put('cc',h.cc);put('hpi',h.hpi);put('atcd',h.atcd);
+  put('vTA',v.TA);put('vFC',v.FC);put('vFR',v.FR);put('vT',v.T);put('vSp',v.SpO2);put('vP',v.Poids);
+  SYS.forEach(s=>setSys(s.k,'N'));
+  const ex=h.exam||{};
+  Object.keys(ex).forEach(k=>{if(!$('t_'+k)||!ex[k]||ex[k].st!=='A')return;setSys(k,'A');const t=$('t_'+k);t.value=String(ex[k].txt||'').split(/\s*[;\n]\s*/).filter(Boolean).map(x=>/^-/.test(x)?x:'- '+x).join('\n');fit(t)});
+  msg(T('✓ បានទាញទិន្នន័យពី Rx Clinic — ពិនិត្យ ហើយចុច ✦ AI សរសេរ'));
+  try{window.scrollTo(0,0)}catch(e){}
+ }
+ function exportRx(){
+  if(!cur){msg(T('មិនទាន់មាន Observation — ចុច ✦ AI សរសេរ ជាមុនសិន'),1);return}
+  const o=cur.o||{},d=cur.d||{},soap=d.mode==='soap',l=d.lang;
+  const exam=SYS.map(s=>o[s.k]?lab(s,l)+':\n'+o[s.k]:'').filter(Boolean).join('\n');
+  const dx=(Array.isArray(o.diagnoses)?o.diagnoses:[]).filter(x=>x&&x.dx).map(x=>({dx:x.dx,icd10:x.icd10||'',type:x.type||''}));
+  const rec={t:Date.now(),lang:BASE(l||'fr'),patient:d.patient||{},vitals:d.vitals||{},
+   cc:soap?(d.cc||''):(o.cc||d.cc||''),hpi:soap?(o.S||''):(o.hpi||''),atcd:o.atcd||'',
+   exam:[soap?o.O:'',exam,(o.gcs&&!soap)?lab(GCSL,l)+': '+o.gcs:''].filter(Boolean).join('\n'),
+   dx,workup:o.workup||'',plan:soap?(o.P||''):(o.tx||'')};
+  try{localStorage.setItem(OBK,JSON.stringify(rec))}catch(e){msg(T('បញ្ហា: ')+e.message,1);return}
+  let op=null;try{op=window.opener&&!window.opener.closed&&window.opener.location.pathname.indexOf('/note')>-1?window.opener:null}catch(e){op=null}
+  if(op){try{op.focus()}catch(e){}msg(T('✓ បានផ្ញើទៅ Rx Clinic — ត្រឡប់ទៅ tab វេជ្ជបញ្ជា'));setTimeout(()=>{try{window.close()}catch(e){}},400);return}
+  location.href='../note/?from=obs';
+ }
+ const mk=(id,txt,cls)=>{const b=document.createElement('button');b.type='button';b.id=id;b.textContent=txt;if(cls)b.className=cls;b.title='Rx Clinic · វេជ្ជបញ្ជា';b.onclick=exportRx;return b};
+ const bar=document.querySelector('.bar');if(bar&&$('paperB'))$('paperB').after(mk('toRx','℞ វេជ្ជបញ្ជា','nav'));
+ const pt=document.querySelector('#paper .ptool');if(pt)pt.appendChild(mk('pToRx','℞ ផ្ញើទៅវេជ្ជបញ្ជា'));
+ if(/[?&]from=rx\b/.test(location.search)){setTimeout(importRx,300);try{history.replaceState(null,'',location.pathname)}catch(e){}}
+ window.addEventListener('storage',e=>{if(e.key===RXK&&e.newValue)importRx()});
+})();
 }
 </script>
 </body>

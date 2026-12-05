@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="km">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>AI bridge</title>
+</head>
+<body>
+<!--
+  Small helper page used by Rx Clinic (/note/) in a hidden iframe.
+  Same GitHub Pages origin → it shares the Google sign-in of AI Observation Médicale,
+  then calls the same Apps Script AI proxy (API key stays on the server).
+-->
+<script>
+(function(){
+  var FBC={apiKey:"AIzaSyBZfvArwJSZ4lzUO0wwiXIC_xZJN8RXtes",authDomain:"ai-consultation-5af46.firebaseapp.com",projectId:"ai-consultation-5af46",storageBucket:"ai-consultation-5af46.firebasestorage.app",messagingSenderId:"253571651466",appId:"1:253571651466:web:08a7d11ce6bce9e9a39a73"};
+  var V="https://www.gstatic.com/firebasejs/10.12.2/";
+  var PROXY_DEFAULT="https://script.google.com/macros/s/AKfycbzVqBwWuxM7UzPjymifdvtOfNnCNsefeq2fbfAUiXaLvBWNrp2-r0o3sXDJ_GdY962y/exec";
+  var auth=null;
+  function load(src){ return new Promise(function(ok,no){ var s=document.createElement("script"); s.src=src; s.onload=ok; s.onerror=function(){ no(new Error("load "+src)); }; document.head.appendChild(s); }); }
+  function ls(k,d){ try{ var v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }
+
+  window.bridgeReady=load(V+"firebase-app-compat.js").then(function(){ return load(V+"firebase-auth-compat.js"); }).then(function(){
+    var app=firebase.apps.length?firebase.app():firebase.initializeApp(FBC);
+    auth=app.auth();
+    auth.getRedirectResult().catch(function(){});
+    return new Promise(function(ok){ var off=auth.onAuthStateChanged(function(u){ off(); ok(u); }); });
+  });
+
+  window.bridgeUser=function(){ return auth&&auth.currentUser?(auth.currentUser.email||"✓"):""; };
+
+  /* must be called straight from a click (popup) */
+  window.bridgeLogin=function(){
+    if(!auth) return Promise.reject(new Error("NOTREADY"));
+    var pr=new firebase.auth.GoogleAuthProvider(); pr.setCustomParameters({prompt:"select_account"});
+    return auth.signInWithPopup(pr).then(function(r){ return r.user&&r.user.email; });
+  };
+
+  window.bridgeAsk=function(prompt){
+    return window.bridgeReady.then(function(){
+      var u=auth.currentUser; if(!u) throw new Error("NOLOGIN");
+      return u.getIdToken();
+    }).then(function(tok){
+      var px=String(ls("obs_proxy","")||PROXY_DEFAULT).trim();
+      if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(px)) px=PROXY_DEFAULT;
+      return fetch(px,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},
+        body:JSON.stringify({idToken:tok,prompt:prompt,model:ls("obs_model","claude-sonnet-5-5")})});
+    }).then(function(r){ return r.json().catch(function(){ return {error:"Proxy HTTP "+r.status}; }); })
+      .then(function(j){ if(j.error) throw new Error(j.error); return j.text||""; });
+  };
+})();
+</script>
+</body>
+</html>
